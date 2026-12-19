@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>سامي | Sami</title>
+<meta name="description" content="الصفحة الشخصية لسامي وتطبيقاته للآيفون">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+    background: linear-gradient(160deg, #0b1026 0%, #14213d 55%, #0a3d2e 100%);
+    color: #f5f7fa;
+    min-height: 100vh;
+    padding: 40px 18px 60px;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; text-align: center; }
+  .avatar {
+    width: 104px; height: 104px; margin: 0 auto 18px;
+    border-radius: 50%;
+    background: linear-gradient(145deg, #f59e0b, #ef4444);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 48px; font-weight: 800; color: #fff;
+    box-shadow: 0 12px 32px rgba(0,0,0,.45);
+  }
+  h1 { font-size: 38px; margin-bottom: 6px; }
+  .handle { color: #fbbf24; font-size: 18px; direction: ltr; margin-bottom: 14px; }
+  .bio { color: #cbd5e1; font-size: 17px; line-height: 1.8; margin-bottom: 34px; }
+  .apps { display: grid; gap: 14px; text-align: right; }
+  .card {
+    display: flex; align-items: center; gap: 16px;
+    background: rgba(255,255,255,.07);
+    border: 1px solid rgba(255,255,255,.14);
+    border-radius: 20px; padding: 18px;
+    color: inherit; text-decoration: none;
+    transition: transform .15s ease, background .15s ease;
+  }
+  .card:hover { background: rgba(255,255,255,.13); transform: translateY(-2px); }
+  .icon {
+    width: 56px; height: 56px; flex: 0 0 56px; border-radius: 16px;
+    display: flex; align-items: center; justify-content: center; font-size: 28px;
+  }
+  .iptv { background: linear-gradient(145deg, #2563eb, #06b6d4); }
+  .video { background: linear-gradient(145deg, #dc2626, #f97316); }
+  .pool { background: linear-gradient(145deg, #059669, #16a34a); }
+  .github { background: linear-gradient(145deg, #374151, #111827); }
+  .card h2 { font-size: 19px; margin-bottom: 4px; }
+  .card p { color: #cbd5e1; font-size: 14px; line-height: 1.6; }
+  .arrow { margin-right: auto; color: #94a3b8; font-size: 20px; }
+  .note { color: #94a3b8; font-size: 13px; line-height: 1.8; margin-top: 28px; }
+  footer { color: #64748b; font-size: 13px; margin-top: 36px; }
+</style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="avatar">س</div>
+    <h1>سامي</h1>
+    <div class="handle">@i_sami11</div>
+    <p class="bio">أهلاً في صفحتي الشخصية 👋<br>هنا تلقى تطبيقاتي للآيفون اللي سويتها بنفسي.</p>
+
+    <section class="apps">
+      <a class="card" href="https://github.com/sam6i/sami/releases/tag/ipa-build-3">
+        <div class="icon iptv">📺</div>
+        <div>
+          <h2>Sami IPTV</h2>
+          <p>مشغّل قنوات IPTV، تضيف قائمة M3U الخاصة فيك وتشاهد.</p>
+        </div>
+        <div class="arrow">‹</div>
+      </a>
+
+      <a class="card" href="https://github.com/sam6i/sami/releases/tag/video-ipa-build-1">
+        <div class="icon video">▶️</div>
+        <div>
+          <h2>Sami Video</h2>
+          <p>مشغّل فيديو شخصي لمكتبة مقاطعك ومفضلتك.</p>
+        </div>
+        <div class="arrow">‹</div>
+      </a>
+
+      <a class="card" href="https://github.com/sam6i/sami/releases/tag/billiards-ipa-build-1">
+        <div class="icon pool">🎱</div>
+        <div>
+          <h2>Sami Billiards</h2>
+          <p>لعبة بلياردو، ادخل الكرات السبع بأقل عدد تسديدات.</p>
+        </div>
+        <div class="arrow">‹</div>
+      </a>
+
+      <a class="card" href="https://github.com/sam6i">
+        <div class="icon github">🐙</div>
+        <div>
+          <h2>حسابي في GitHub</h2>
+          <p>كل مشاريعي وأكواد تطبيقاتي في مكان واحد.</p>
+        </div>
+        <div class="arrow">‹</div>
+      </a>
+    </section>
+
+    <p class="note">التطبيقات بصيغة IPA غير موقّعة، وتحتاج توقيعها وتثبيتها بـ AltStore أو SideStore بحساب Apple ID الخاص فيك، وتعمل على iOS 17 أو أحدث.</p>
+    <footer>صُنع بحب بواسطة سامي 🇸🇦</footer>
+  </main>
+</body>
+</html>
