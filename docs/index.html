@@ -15,6 +15,17 @@
     padding: 40px 18px 60px;
   }
   .wrap { max-width: 640px; margin: 0 auto; text-align: center; }
+  .lang-btn {
+    background: #111111;
+    color: #ffffff;
+    border: 1px solid #333333;
+    border-radius: 999px;
+    padding: 8px 18px;
+    font-size: 15px;
+    cursor: pointer;
+    margin-bottom: 26px;
+  }
+  .lang-btn:hover { background: #1c1c1c; }
   .avatar {
     width: 104px; height: 104px; margin: 0 auto 18px;
     border-radius: 50%;
@@ -25,7 +36,7 @@
   h1 { font-size: 38px; margin-bottom: 6px; color: #ffffff; }
   .handle { color: #ffffff; font-size: 18px; direction: ltr; margin-bottom: 14px; }
   .bio { color: #ffffff; font-size: 17px; line-height: 1.8; margin-bottom: 34px; }
-  .links { display: grid; gap: 14px; text-align: right; }
+  .links { display: grid; gap: 14px; text-align: start; }
   .card {
     display: flex; align-items: center; gap: 16px;
     background: #111111;
@@ -42,29 +53,57 @@
   }
   .card h2 { font-size: 19px; margin-bottom: 4px; color: #ffffff; }
   .card p { color: #ffffff; font-size: 14px; line-height: 1.6; }
-  .arrow { margin-right: auto; color: #ffffff; font-size: 20px; }
+  .arrow { margin-inline-start: auto; color: #ffffff; font-size: 20px; }
+  html[dir="ltr"] .arrow { transform: scaleX(-1); }
   footer { color: #ffffff; font-size: 13px; margin-top: 36px; }
 </style>
 </head>
 <body>
   <main class="wrap">
-    <div class="avatar">س</div>
-    <h1>سامي</h1>
+    <button class="lang-btn" id="langBtn" type="button">English</button>
+    <div class="avatar" id="avatar">س</div>
+    <h1 data-ar="سامي" data-en="Sami">سامي</h1>
     <div class="handle">@sam6i</div>
-    <p class="bio">أهلاً في صفحتي الشخصية 👋</p>
+    <p class="bio" data-ar="أهلاً في صفحتي الشخصية 👋" data-en="Welcome to my personal page 👋">أهلاً في صفحتي الشخصية 👋</p>
 
     <section class="links">
       <a class="card" href="https://x.com/sam6i">
         <div class="icon">𝕏</div>
         <div>
-          <h2>حسابي في منصة X</h2>
-          <p>تابعني على منصة X: @sam6i</p>
+          <h2 data-ar="حسابي في منصة X" data-en="My X account">حسابي في منصة X</h2>
+          <p data-ar="تابعني على منصة X: @sam6i" data-en="Follow me on X: @sam6i">تابعني على منصة X: @sam6i</p>
         </div>
         <div class="arrow">‹</div>
       </a>
     </section>
 
-    <footer>صُنع بحب بواسطة سامي 🇸🇦</footer>
+    <footer data-ar="صُنع بحب بواسطة سامي 🇸🇦" data-en="Made with love by Sami 🇸🇦">صُنع بحب بواسطة سامي 🇸🇦</footer>
   </main>
+
+<script>
+  var langBtn = document.getElementById('langBtn');
+  var avatar = document.getElementById('avatar');
+
+  function setLang(lang) {
+    var isAr = lang === 'ar';
+    document.documentElement.lang = lang;
+    document.documentElement.dir = isAr ? 'rtl' : 'ltr';
+    document.title = isAr ? 'سامي | Sami' : 'Sami | سامي';
+    avatar.textContent = isAr ? 'س' : 'S';
+    langBtn.textContent = isAr ? 'English' : 'العربية';
+    document.querySelectorAll('[data-ar]').forEach(function (el) {
+      el.textContent = isAr ? el.getAttribute('data-ar') : el.getAttribute('data-en');
+    });
+    try { localStorage.setItem('sami-site-lang', lang); } catch (e) {}
+  }
+
+  langBtn.addEventListener('click', function () {
+    setLang(document.documentElement.lang === 'ar' ? 'en' : 'ar');
+  });
+
+  var saved = null;
+  try { saved = localStorage.getItem('sami-site-lang'); } catch (e) {}
+  setLang(saved === 'en' ? 'en' : 'ar');
+</script>
 </body>
 </html>
