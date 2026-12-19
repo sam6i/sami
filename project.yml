@@ -2,7 +2,7 @@ name: SamiIPTV
 options:
   bundleIdPrefix: com.sami
   deploymentTarget:
-    iOS: "16.0"
+    iOS: "17.0"
 targets:
   SamiIPTV:
     type: application
