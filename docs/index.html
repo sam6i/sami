@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>سامي | Sami</title>
+<title>Sami</title>
 <meta name="description" content="الصفحة الشخصية لسامي">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -27,14 +27,12 @@
   }
   .lang-btn:hover { background: #1c1c1c; }
   .avatar {
-    width: 104px; height: 104px; margin: 0 auto 18px;
+    width: 140px; height: 140px; margin: 0 auto 18px;
     border-radius: 50%;
-    background: #ffffff;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 48px; font-weight: 800; color: #000000;
+    object-fit: cover;
+    display: block;
   }
-  h1 { font-size: 38px; margin-bottom: 6px; color: #ffffff; }
-  .handle { color: #ffffff; font-size: 18px; direction: ltr; margin-bottom: 14px; }
+  h1 { font-size: 38px; margin-bottom: 14px; color: #ffffff; }
   .bio { color: #ffffff; font-size: 17px; line-height: 1.8; margin-bottom: 34px; }
   .links { display: grid; gap: 14px; text-align: start; }
   .card {
@@ -61,9 +59,8 @@
 <body>
   <main class="wrap">
     <button class="lang-btn" id="langBtn" type="button">English</button>
-    <div class="avatar" id="avatar">س</div>
-    <h1 data-ar="سامي" data-en="Sami">سامي</h1>
-    <div class="handle">@sam6i</div>
+    <img class="avatar" src="profile.jpg" alt="Sami">
+    <h1>Sami</h1>
     <p class="bio" data-ar="أهلاً في صفحتي الشخصية 👋" data-en="Welcome to my personal page 👋">أهلاً في صفحتي الشخصية 👋</p>
 
     <section class="links">
@@ -77,19 +74,17 @@
       </a>
     </section>
 
-    <footer data-ar="صُنع بحب بواسطة سامي 🇸🇦" data-en="Made with love by Sami 🇸🇦">صُنع بحب بواسطة سامي 🇸🇦</footer>
+    <footer data-ar="صُنع بحب بواسطة Sami 🇸🇦" data-en="Made with love by Sami 🇸🇦">صُنع بحب بواسطة Sami 🇸🇦</footer>
   </main>
 
 <script>
   var langBtn = document.getElementById('langBtn');
-  var avatar = document.getElementById('avatar');
 
   function setLang(lang) {
     var isAr = lang === 'ar';
     document.documentElement.lang = lang;
     document.documentElement.dir = isAr ? 'rtl' : 'ltr';
-    document.title = isAr ? 'سامي | Sami' : 'Sami | سامي';
-    avatar.textContent = isAr ? 'س' : 'S';
+    document.title = 'Sami';
     langBtn.textContent = isAr ? 'English' : 'العربية';
     document.querySelectorAll('[data-ar]').forEach(function (el) {
       el.textContent = isAr ? el.getAttribute('data-ar') : el.getAttribute('data-en');
