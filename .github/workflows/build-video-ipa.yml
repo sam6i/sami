@@ -1,0 +1,56 @@
+name: Build SamiVideo IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "video-app/**"
+      - ".github/workflows/build-video-ipa.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: video-app
+        run: xcodegen generate
+
+      - name: Build for iPhone (unsigned)
+        working-directory: video-app
+        run: |
+          xcodebuild \
+            -project SamiVideo.xcodeproj \
+            -scheme SamiVideo \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Package IPA
+        working-directory: video-app
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/SamiVideo.app Payload/
+          zip -r SamiVideo-unsigned.ipa Payload
+
+      - name: Publish IPA as release asset
+        working-directory: video-app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "video-ipa-build-${{ github.run_number }}" \
+            SamiVideo-unsigned.ipa \
+            --title "SamiVideo IPA build ${{ github.run_number }}" \
+            --notes "Unsigned IPA. Sign and install with AltStore or SideStore using your own Apple ID."
