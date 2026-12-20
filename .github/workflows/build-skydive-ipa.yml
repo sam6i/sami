@@ -1,0 +1,44 @@
+name: Build Skydive IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-skydive-ipa.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Clone Skydive source
+        run: git clone --depth 1 https://github.com/JuanQuenga/skydive-ios.git skydive-ios
+
+      - name: Prepare build tools
+        run: |
+          brew install xcodegen ripgrep
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o /tmp/rustup-init.sh
+            sh /tmp/rustup-init.sh -y --profile minimal --no-modify-path
+          fi
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Build unsigned IPA
+        working-directory: skydive-ios
+        run: bash Scripts/build-macos.sh
+
+      - name: Publish IPA as release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp skydive-ios/.build/cell-use-demo-unsigned.ipa Skydive-unsigned.ipa
+          gh release create "skydive-ipa-build-${{ github.run_number }}" \
+            Skydive-unsigned.ipa \
+            --title "Skydive IPA build ${{ github.run_number }}" \
+            --notes "Unsigned IPA built from https://github.com/JuanQuenga/skydive-ios (Apache-2.0). Requires iOS 27 and Developer Mode. Sign and install with AltStore or SideStore using your own Apple ID; phone control may need a developer team that supports the Network Extensions capability."
