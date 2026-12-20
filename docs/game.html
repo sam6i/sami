@@ -94,7 +94,7 @@
   <footer>صُنع بحب بواسطة Sami 🇸🇦</footer>
 </main>
 
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
   var boardEl = document.getElementById('board');
   var statusEl = document.getElementById('status');
@@ -105,7 +105,8 @@
   var vsCpu = true;
   var online = false;
   var mySymbol = 'X';
-  var peer = null;
+  var mqttClient = null;
+  var roomTopic = '';
   var conn = null;
   var scores = { X: 0, O: 0, draw: 0 };
   var lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
@@ -193,7 +194,7 @@
     if (vsCpu && current !== 'X') return;
     if (online && (!conn || current !== mySymbol)) return;
     var done = place(index, current);
-    if (online && conn) conn.send({ type: 'move', index: index });
+    if (online && conn) sendOnline({ type: 'move', index: index });
     if (done) return;
     current = current === 'X' ? 'O' : 'X';
     if (online) {
@@ -216,7 +217,7 @@
   }
 
   function reset(fromRemote) {
-    if (online && conn && !fromRemote) conn.send({ type: 'reset' });
+    if (online && conn && !fromRemote) sendOnline({ type: 'reset' });
     board = Array(9).fill('');
     current = 'X';
     over = false;
@@ -240,11 +241,44 @@
   document.getElementById('modeFriend').addEventListener('click', function () { setMode('friend'); });
   document.getElementById('modeOnline').addEventListener('click', function () { setMode('online'); });
 
-  function setupConn(c) {
-    conn = c;
-    conn.on('data', function (data) {
-      if (!data) return;
-      if (data.type === 'move') {
+  function sendOnline(data) {
+    if (!mqttClient || !roomTopic) return;
+    data.from = mySymbol;
+    mqttClient.publish(roomTopic, JSON.stringify(data));
+  }
+
+  function connectOnline(code, isHost) {
+    roomTopic = 'sam6i-xo-game/' + code;
+    statusEl.textContent = 'جارٍ الاتصال بالغرفة...';
+    if (mqttClient) mqttClient.end(true);
+    conn = null;
+    mqttClient = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
+      clientId: 'sam6i-' + Math.random().toString(16).slice(2, 10),
+      connectTimeout: 8000,
+      reconnectPeriod: 2000
+    });
+    mqttClient.on('connect', function () {
+      mqttClient.subscribe(roomTopic, function () {
+        conn = true;
+        if (isHost) {
+          document.getElementById('roomCode').textContent = 'كود غرفتك: ' + code;
+          statusEl.textContent = 'شارك الكود مع صديقك وبانتظار دخوله...';
+          sendOnline({ type: 'host-ready' });
+        } else {
+          sendOnline({ type: 'guest-ready' });
+          statusEl.textContent = 'اتصلت! بانتظار حركة صديقك...';
+        }
+      });
+    });
+    mqttClient.on('message', function (topic, payload) {
+      var data;
+      try { data = JSON.parse(payload.toString()); } catch (e) { return; }
+      if (!data || data.from === mySymbol) return;
+      if (data.type === 'guest-ready' && mySymbol === 'X') {
+        reset(true);
+        statusEl.textContent = 'اتصل صديقك! دورك، العب X';
+        sendOnline({ type: 'host-ready' });
+      } else if (data.type === 'move') {
         var done = place(data.index, current);
         if (!done) {
           current = mySymbol;
@@ -254,32 +288,15 @@
         reset(true);
       }
     });
-    conn.on('close', function () {
-      statusEl.textContent = 'انقطع اتصال صديقك 😢';
-      conn = null;
+    mqttClient.on('error', function () {
+      statusEl.textContent = 'تعذّر الاتصال، تأكد من الإنترنت وحاول ثانية';
     });
   }
 
   document.getElementById('createRoom').addEventListener('click', function () {
     var code = String(Math.floor(1000 + Math.random() * 9000));
     mySymbol = 'X';
-    statusEl.textContent = 'جارٍ إنشاء الغرفة...';
-    if (peer) peer.destroy();
-    peer = new Peer('sam6i-xo-' + code);
-    peer.on('open', function () {
-      document.getElementById('roomCode').textContent = 'كود غرفتك: ' + code;
-      statusEl.textContent = 'شارك الكود مع صديقك وبانتظار دخوله...';
-    });
-    peer.on('connection', function (c) {
-      setupConn(c);
-      c.on('open', function () {
-        reset(true);
-        statusEl.textContent = 'اتصل صديقك! دورك، العب X';
-      });
-    });
-    peer.on('error', function () {
-      statusEl.textContent = 'صارت مشكلة، جرّب إنشاء غرفة من جديد';
-    });
+    connectOnline(code, true);
   });
 
   document.getElementById('joinRoom').addEventListener('click', function () {
@@ -289,20 +306,8 @@
       return;
     }
     mySymbol = 'O';
-    statusEl.textContent = 'جارٍ الاتصال بالغرفة...';
-    if (peer) peer.destroy();
-    peer = new Peer();
-    peer.on('open', function () {
-      var c = peer.connect('sam6i-xo-' + code, { reliable: true });
-      setupConn(c);
-      c.on('open', function () {
-        reset(true);
-        statusEl.textContent = 'اتصلت! بانتظار حركة صديقك...';
-      });
-    });
-    peer.on('error', function () {
-      statusEl.textContent = 'ما لقيت الغرفة، تأكد من الكود وحاول ثانية';
-    });
+    reset(true);
+    connectOnline(code, false);
   });
 
   render(null);
