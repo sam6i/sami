@@ -90,10 +90,11 @@
 
   <div id="onlinePanel" style="display:none;margin-bottom:20px">
     <button class="reset" id="createRoom" type="button">إنشاء غرفة</button>
-    <p id="roomCode" style="font-size:26px;font-weight:800;margin:14px 0"></p>
+    <p id="roomCode" style="font-size:17px;font-weight:700;margin:14px 0;word-break:break-all"></p>
+    <button class="reset" id="copyLink" type="button" style="display:none;margin-bottom:14px">📋 نسخ رابط الدعوة</button>
     <div style="display:flex;gap:8px;justify-content:center">
-      <input id="joinCode" inputmode="numeric" maxlength="4" placeholder="كود الغرفة"
-        style="background:#111;color:#fff;border:1px solid #333;border-radius:999px;padding:10px 18px;font-size:16px;text-align:center;width:150px">
+      <input id="joinCode" placeholder="الصق رابط الدعوة هنا"
+        style="background:#111;color:#fff;border:1px solid #333;border-radius:999px;padding:10px 18px;font-size:14px;text-align:center;width:210px">
       <button class="reset" id="joinRoom" type="button">دخول</button>
     </div>
   </div>
@@ -244,7 +245,7 @@
     if (vsCpu && current !== 'X') return;
     if (online && (!conn || current !== mySymbol)) return;
     var done = place(index, current);
-    if (online && conn) sendOnline({ type: 'move', index: index });
+    if (online && conn) pushState();
     if (done) return;
     current = current === 'X' ? 'O' : 'X';
     if (online) {
@@ -267,7 +268,7 @@
   }
 
   function reset(fromRemote) {
-    if (online && conn && !fromRemote) sendOnline({ type: 'reset' });
+    if (online && conn && !fromRemote) setTimeout(pushState, 0);
     board = Array(9).fill('');
     current = 'X';
     over = false;
@@ -311,172 +312,173 @@
     if (!text) return;
     input.value = '';
     if (online && conn) {
-      appendChat('أنت (' + mySymbol + ')', text, true);
-      sendOnline({ type: 'chat', text: text });
+      chatLog.push({ from: mySymbol, text: text });
+      renderChat();
+      pushState();
     } else {
       appendChat('تنبيه', 'فعّل وضع الأونلاين واتصل بصديقك أول عشان ترسل رسائل.', false);
     }
   }
 
-  function sendOnline(data) {
-    data.from = mySymbol;
-    var text = JSON.stringify(data);
-    if (wsClient && wsClient.readyState === 1) { wsClient.send(text); return; }
-    if (mqttClient && roomTopic) mqttClient.publish(roomTopic, text);
-  }
+  var roomId = '';
+  var chatLog = [];
+  var pollTimer = null;
+  var lastBoardKey = '';
+  var API = 'https://api.restful-api.dev/objects';
 
-  function handleOnline(data) {
-    if (!data || data.from === mySymbol) return;
-    if (data.type === 'guest-ready' && mySymbol === 'X') {
-      reset(true);
-      statusEl.textContent = 'اتصل صديقك! دورك، العب X';
-      sendOnline({ type: 'host-ready' });
-    } else if (data.type === 'move') {
-      var done = place(data.index, current);
-      if (!done) {
-        current = mySymbol;
-        statusEl.textContent = 'دورك! العب ' + mySymbol;
-      }
-    } else if (data.type === 'reset') {
-      reset(true);
-    } else if (data.type === 'chat' && data.text) {
-      appendChat('صديقك (' + data.from + ')', String(data.text).slice(0, 200), false);
-    }
-  }
-
-  function connectOnline(code, isHost) {
-    roomTopic = 'sam6i-xo-game/' + code;
-    if (isHost) {
-      document.getElementById('roomCode').textContent = 'كود غرفتك: ' + code;
-    }
-    statusEl.textContent = 'جارٍ الاتصال بالغرفة...';
-    if (wsClient) { try { wsClient.close(); } catch (e) {} wsClient = null; }
-    var wsDone = false;
-    try {
-      wsClient = new WebSocket('wss://demo.piesocket.com/v3/sam6i-xo-' + code +
-        '?api_key=oCdCMcMPQpbvNjUIzqtvF1d2X2okWpDQj4AwARJuAgtjhzKxVEjQU6IdCjwm&notify_self');
-    } catch (e) { wsClient = null; }
-    if (wsClient) {
-      var wsTimer = setTimeout(function () {
-        if (!wsDone) {
-          wsDone = true;
-          try { wsClient.close(); } catch (e) {}
-          wsClient = null;
-          connectMqtt(code, isHost);
-        }
-      }, 8000);
-      wsClient.onopen = function () {
-        wsDone = true;
-        clearTimeout(wsTimer);
-        conn = true;
-        if (isHost) {
-          statusEl.textContent = 'شارك الكود مع صديقك وبانتظار دخوله...';
-          sendOnline({ type: 'host-ready' });
-        } else {
-          sendOnline({ type: 'guest-ready' });
-          statusEl.textContent = 'اتصلت! بانتظار حركة صديقك...';
-        }
-      };
-      wsClient.onmessage = function (event) {
-        try { handleOnline(JSON.parse(event.data)); } catch (e) {}
-      };
-      wsClient.onerror = function () {
-        if (!wsDone) {
-          wsDone = true;
-          clearTimeout(wsTimer);
-          wsClient = null;
-          connectMqtt(code, isHost);
-        }
-      };
+  function renderChat() {
+    var box = document.getElementById('chatBox');
+    box.innerHTML = '';
+    if (!chatLog.length) {
+      box.innerHTML = '<p class="chat-empty">رسائل الدردشة تظهر هنا.</p>';
       return;
     }
-    connectMqtt(code, isHost);
+    chatLog.forEach(function (m) {
+      var row = document.createElement('p');
+      row.className = 'chat-msg' + (m.from === mySymbol ? ' me' : '');
+      var name = document.createElement('b');
+      name.textContent = (m.from === mySymbol ? 'أنت' : 'صديقك') + ' (' + m.from + '): ';
+      row.appendChild(name);
+      row.appendChild(document.createTextNode(m.text));
+      box.appendChild(row);
+    });
+    box.scrollTop = box.scrollHeight;
   }
 
-  function connectMqtt(code, isHost) {
-    statusEl.textContent = 'جارٍ الاتصال بالغرفة...';
-    if (!window.mqtt) {
-      window.__mqttReady.then(function (ok) {
-        if (ok) connectMqtt(code, isHost);
-        else statusEl.textContent = 'تعذّر تحميل الاتصال، حدّث الصفحة وحاول ثانية';
-      });
-      return;
+  function stateData() {
+    return {
+      board: board, turn: current, chat: chatLog.slice(-30),
+      guest: guestJoined, seq: Date.now()
+    };
+  }
+
+  var guestJoined = false;
+
+  function pushState() {
+    if (!roomId) return;
+    fetch(API + '/' + roomId, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'sam6i-xo-room', data: stateData() })
+    }).catch(function () {});
+  }
+
+  function applyState(data) {
+    if (!data || !data.board) return;
+    var key = data.board.join(',') + '|' + data.turn;
+    var chatChanged = JSON.stringify(data.chat || []) !== JSON.stringify(chatLog);
+    if (chatChanged) { chatLog = data.chat || []; renderChat(); }
+    if (data.guest && !guestJoined) {
+      guestJoined = true;
+      if (mySymbol === 'X') statusEl.textContent = 'اتصل صديقك! دورك، العب X';
     }
-    if (mqttClient) mqttClient.end(true);
-    conn = null;
-    var brokers = [
-      'wss://mqtt.iotbhai.io:443/mqtt',
-      'wss://mqtt.eclipseprojects.io:443/mqtt',
-      'wss://test.mosquitto.org:443/mqtt',
-      'wss://broker.hivemq.com:8884/mqtt',
-      'wss://broker.emqx.io:8084/mqtt'
-    ];
-    var attempt = 0;
-    function tryBroker() {
-      if (attempt >= brokers.length) {
-        statusEl.textContent = 'تعذّر الاتصال، تأكد من الإنترنت وحاول ثانية';
-        return;
-      }
-      var settled = false;
-      mqttClient = mqtt.connect(brokers[attempt], {
-        clientId: 'sam6i-' + Math.random().toString(16).slice(2, 10),
-        connectTimeout: 6000,
-        reconnectPeriod: 0
-      });
-      var timer = setTimeout(function () {
-        if (!settled) {
-          settled = true;
-          try { mqttClient.end(true); } catch (e) {}
-          attempt++;
-          tryBroker();
-        }
-      }, 7000);
-      mqttClient.on('connect', function () {
-        settled = true;
-        clearTimeout(timer);
-        mqttClient.subscribe(roomTopic, function () {
-          conn = true;
-          if (isHost) {
-            statusEl.textContent = 'شارك الكود مع صديقك وبانتظار دخوله...';
-            sendOnline({ type: 'host-ready' });
-          } else {
-            sendOnline({ type: 'guest-ready' });
-            statusEl.textContent = 'اتصلت! بانتظار حركة صديقك...';
-          }
-        });
-      });
-      mqttClient.on('message', function (topic, payload) {
-        try { handleOnline(JSON.parse(payload.toString())); } catch (e) {}
-      });
-      mqttClient.on('error', function () {
-        if (!settled) {
-          settled = true;
-          clearTimeout(timer);
-          try { mqttClient.end(true); } catch (e) {}
-          attempt++;
-          tryBroker();
-        }
-      });
-    }
-    tryBroker();
+    if (key === lastBoardKey) return;
+    lastBoardKey = key;
+    board = data.board.slice();
+    current = data.turn;
+    var win = winnerOf(board);
+    if (win) { if (!over) finish(win); else render(win.line); return; }
+    if (board.indexOf('') === -1) { if (!over) finish(null); else render(null); return; }
+    over = false;
+    render(null);
+    statusEl.textContent = current === mySymbol
+      ? 'دورك! العب ' + mySymbol
+      : 'بانتظار حركة صديقك...';
+  }
+
+  function poll() {
+    if (!roomId) return;
+    fetch(API + '/' + roomId)
+      .then(function (r) { return r.json(); })
+      .then(function (obj) { applyState(obj.data); })
+      .catch(function () {});
+  }
+
+  function startPolling() {
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(poll, 1500);
+    poll();
+  }
+
+  function roomLink() {
+    return location.origin + location.pathname + '?room=' + roomId;
   }
 
   document.getElementById('createRoom').addEventListener('click', function () {
-    var code = String(Math.floor(1000 + Math.random() * 9000));
     mySymbol = 'X';
-    connectOnline(code, true);
+    guestJoined = false;
+    chatLog = []; renderChat();
+    board = Array(9).fill(''); current = 'X'; over = false; render(null);
+    statusEl.textContent = 'جارٍ إنشاء الغرفة...';
+    fetch(API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'sam6i-xo-room', data: stateData() })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (obj) {
+        roomId = obj.id;
+        conn = true;
+        lastBoardKey = board.join(',') + '|' + current;
+        document.getElementById('roomCode').textContent = 'رابط الدعوة: ' + roomLink();
+        document.getElementById('copyLink').style.display = 'inline-block';
+        statusEl.textContent = 'ارسِل رابط الدعوة لصديقك وبانتظار دخوله...';
+        startPolling();
+      })
+      .catch(function () {
+        statusEl.textContent = 'تعذّر إنشاء الغرفة، تأكد من الإنترنت وحاول ثانية';
+      });
   });
 
+  document.getElementById('copyLink').addEventListener('click', function () {
+    var link = roomLink();
+    if (navigator.clipboard) navigator.clipboard.writeText(link);
+    this.textContent = '✅ تم نسخ الرابط';
+  });
+
+  function joinRoomById(id) {
+    mySymbol = 'O';
+    roomId = id;
+    guestJoined = true;
+    statusEl.textContent = 'جارٍ الاتصال بالغرفة...';
+    fetch(API + '/' + roomId)
+      .then(function (r) { return r.json(); })
+      .then(function (obj) {
+        if (!obj.data) throw new Error('no room');
+        conn = true;
+        chatLog = obj.data.chat || []; renderChat();
+        lastBoardKey = '';
+        applyState(obj.data);
+        obj.data.guest = true;
+        fetch(API + '/' + roomId, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: 'sam6i-xo-room', data: obj.data })
+        }).catch(function () {});
+        statusEl.textContent = current === 'O' ? 'دورك! العب O' : 'اتصلت! بانتظار حركة صديقك...';
+        startPolling();
+      })
+      .catch(function () {
+        statusEl.textContent = 'ما لقيت الغرفة، تأكد من رابط الدعوة وحاول ثانية';
+      });
+  }
+
   document.getElementById('joinRoom').addEventListener('click', function () {
-    var code = document.getElementById('joinCode').value.trim();
-    if (code.length !== 4) {
-      statusEl.textContent = 'ادخل كود الغرفة من 4 أرقام';
+    var value = document.getElementById('joinCode').value.trim();
+    var match = value.match(/room=([A-Za-z0-9]+)/);
+    var id = match ? match[1] : value;
+    if (!id) {
+      statusEl.textContent = 'الصق رابط الدعوة اللي وصلك من صديقك';
       return;
     }
-    mySymbol = 'O';
-    reset(true);
-    connectOnline(code, false);
+    joinRoomById(id);
   });
+
+  var roomParam = new URLSearchParams(location.search).get('room');
+  if (roomParam) {
+    setMode('online');
+    joinRoomById(roomParam);
+  }
 
   document.getElementById('chatSend').addEventListener('click', sendChat);
   document.getElementById('chatInput').addEventListener('keydown', function (e) {
