@@ -360,7 +360,7 @@
     lastSeq = Date.now();
     fetch(API + '/' + roomId, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify({ name: 'sam6i-xo-room', data: stateData() })
     }).catch(function () {});
   }
@@ -420,7 +420,7 @@
     function createTry(attempt) {
       return fetch(API, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'text/plain' },
         body: JSON.stringify({ name: 'sam6i-xo-room', data: stateData() })
       })
         .then(function (r) { return r.json(); })
@@ -481,7 +481,7 @@
         lastSeq = obj.data.seq;
         fetch(API + '/' + roomId, {
           method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'text/plain' },
           body: JSON.stringify({ name: 'sam6i-xo-room', data: obj.data })
         }).catch(function () {});
         startPolling();
