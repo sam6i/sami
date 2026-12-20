@@ -49,6 +49,25 @@
   }
   .score b { display: block; font-size: 24px; }
   .score span { color: #d4d4d4; font-size: 13px; }
+  .chat { margin-top: 28px; text-align: start; }
+  .chat h2 { font-size: 19px; margin-bottom: 12px; text-align: center; }
+  .chat-box {
+    background: #111111; border: 1px solid #333333; border-radius: 18px;
+    padding: 14px; height: 190px; overflow-y: auto; margin-bottom: 10px;
+  }
+  .chat-msg { margin-bottom: 10px; line-height: 1.6; word-break: break-word; }
+  .chat-msg b { color: #2dd4bf; }
+  .chat-msg.me b { color: #f472b6; }
+  .chat-empty { color: #9ca3af; text-align: center; }
+  .chat-row { display: flex; gap: 8px; }
+  .chat-row input {
+    flex: 1; background: #111111; color: #ffffff; border: 1px solid #333333;
+    border-radius: 999px; padding: 11px 18px; font-size: 15px;
+  }
+  .chat-row button {
+    background: #0f766e; color: #ffffff; border: 1px solid #2dd4bf;
+    border-radius: 999px; padding: 11px 22px; font-size: 15px; cursor: pointer; font-weight: 700;
+  }
   footer { color: #9ca3af; font-size: 13px; margin-top: 36px; }
 </style>
 </head>
@@ -90,6 +109,17 @@
   </div>
 
   <button class="reset" id="reset" type="button">🔄 جولة جديدة</button>
+
+  <section class="chat">
+    <h2>💬 الدردشة</h2>
+    <div class="chat-box" id="chatBox">
+      <p class="chat-empty" id="chatEmpty">رسائل الدردشة تظهر هنا. فعّل وضع الأونلاين واتصل بصديقك عشان تراسلونه بعض.</p>
+    </div>
+    <div class="chat-row">
+      <input id="chatInput" maxlength="200" placeholder="اكتب رسالتك...">
+      <button id="chatSend" type="button">إرسال</button>
+    </div>
+  </section>
 
   <footer>صُنع بحب بواسطة Sami 🇸🇦</footer>
 </main>
@@ -241,6 +271,33 @@
   document.getElementById('modeFriend').addEventListener('click', function () { setMode('friend'); });
   document.getElementById('modeOnline').addEventListener('click', function () { setMode('online'); });
 
+  function appendChat(who, text, mine) {
+    var empty = document.getElementById('chatEmpty');
+    if (empty) empty.remove();
+    var box = document.getElementById('chatBox');
+    var row = document.createElement('p');
+    row.className = 'chat-msg' + (mine ? ' me' : '');
+    var name = document.createElement('b');
+    name.textContent = who + ': ';
+    row.appendChild(name);
+    row.appendChild(document.createTextNode(text));
+    box.appendChild(row);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function sendChat() {
+    var input = document.getElementById('chatInput');
+    var text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    if (online && conn) {
+      appendChat('أنت (' + mySymbol + ')', text, true);
+      sendOnline({ type: 'chat', text: text });
+    } else {
+      appendChat('تنبيه', 'فعّل وضع الأونلاين واتصل بصديقك أول عشان ترسل رسائل.', false);
+    }
+  }
+
   function sendOnline(data) {
     if (!mqttClient || !roomTopic) return;
     data.from = mySymbol;
@@ -312,6 +369,8 @@
           }
         } else if (data.type === 'reset') {
           reset(true);
+        } else if (data.type === 'chat' && data.text) {
+          appendChat('صديقك (' + data.from + ')', String(data.text).slice(0, 200), false);
         }
       });
       mqttClient.on('error', function () {
@@ -342,6 +401,11 @@
     mySymbol = 'O';
     reset(true);
     connectOnline(code, false);
+  });
+
+  document.getElementById('chatSend').addEventListener('click', sendChat);
+  document.getElementById('chatInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') sendChat();
   });
 
   render(null);
