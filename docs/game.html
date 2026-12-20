@@ -124,7 +124,26 @@
   <footer>صُنع بحب بواسطة Sami 🇸🇦</footer>
 </main>
 
-<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+  window.__mqttReady = new Promise(function (resolve) {
+    var sources = [
+      'https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js',
+      'https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js',
+      'https://cdnjs.cloudflare.com/ajax/libs/mqtt/5.10.1/mqtt.min.js'
+    ];
+    var i = 0;
+    function next() {
+      if (window.mqtt) { resolve(true); return; }
+      if (i >= sources.length) { resolve(false); return; }
+      var sc = document.createElement('script');
+      sc.src = sources[i++];
+      sc.onload = next;
+      sc.onerror = next;
+      document.head.appendChild(sc);
+    }
+    next();
+  });
+</script>
 <script>
   var boardEl = document.getElementById('board');
   var statusEl = document.getElementById('status');
@@ -310,6 +329,13 @@
       document.getElementById('roomCode').textContent = 'كود غرفتك: ' + code;
     }
     statusEl.textContent = 'جارٍ الاتصال بالغرفة...';
+    if (!window.mqtt) {
+      window.__mqttReady.then(function (ok) {
+        if (ok) connectOnline(code, isHost);
+        else statusEl.textContent = 'تعذّر تحميل الاتصال، حدّث الصفحة وحاول ثانية';
+      });
+      return;
+    }
     if (mqttClient) mqttClient.end(true);
     conn = null;
     var brokers = [
