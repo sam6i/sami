@@ -66,6 +66,17 @@
   <div class="modes">
     <button id="modeCpu" class="active" type="button">ضد الكمبيوتر 🤖</button>
     <button id="modeFriend" type="button">مع صديق 👥</button>
+    <button id="modeOnline" type="button">أونلاين 🌐</button>
+  </div>
+
+  <div id="onlinePanel" style="display:none;margin-bottom:20px">
+    <button class="reset" id="createRoom" type="button">إنشاء غرفة</button>
+    <p id="roomCode" style="font-size:26px;font-weight:800;margin:14px 0"></p>
+    <div style="display:flex;gap:8px;justify-content:center">
+      <input id="joinCode" inputmode="numeric" maxlength="4" placeholder="كود الغرفة"
+        style="background:#111;color:#fff;border:1px solid #333;border-radius:999px;padding:10px 18px;font-size:16px;text-align:center;width:150px">
+      <button class="reset" id="joinRoom" type="button">دخول</button>
+    </div>
   </div>
 
   <p class="status" id="status">دورك! العب X</p>
@@ -83,6 +94,7 @@
   <footer>صُنع بحب بواسطة Sami 🇸🇦</footer>
 </main>
 
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
   var boardEl = document.getElementById('board');
   var statusEl = document.getElementById('status');
@@ -91,6 +103,10 @@
   var current = 'X';
   var over = false;
   var vsCpu = true;
+  var online = false;
+  var mySymbol = 'X';
+  var peer = null;
+  var conn = null;
   var scores = { X: 0, O: 0, draw: 0 };
   var lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
 
@@ -175,9 +191,15 @@
   function play(index) {
     if (over || board[index]) return;
     if (vsCpu && current !== 'X') return;
+    if (online && (!conn || current !== mySymbol)) return;
     var done = place(index, current);
+    if (online && conn) conn.send({ type: 'move', index: index });
     if (done) return;
     current = current === 'X' ? 'O' : 'X';
+    if (online) {
+      statusEl.textContent = 'بانتظار حركة صديقك...';
+      return;
+    }
     if (vsCpu) {
       statusEl.textContent = '🤖 الكمبيوتر يفكر...';
       setTimeout(function () {
@@ -193,26 +215,94 @@
     }
   }
 
-  function reset() {
+  function reset(fromRemote) {
+    if (online && conn && !fromRemote) conn.send({ type: 'reset' });
     board = Array(9).fill('');
     current = 'X';
     over = false;
-    statusEl.textContent = vsCpu ? 'دورك! العب X' : 'دور اللاعب X';
+    statusEl.textContent = online ? (mySymbol === 'X' ? 'دورك! العب X' : 'بانتظار حركة صديقك...') : (vsCpu ? 'دورك! العب X' : 'دور اللاعب X');
     render(null);
   }
 
-  document.getElementById('reset').addEventListener('click', reset);
-  document.getElementById('modeCpu').addEventListener('click', function () {
-    vsCpu = true;
-    this.classList.add('active');
-    document.getElementById('modeFriend').classList.remove('active');
-    reset();
+  document.getElementById('reset').addEventListener('click', function () { reset(false); });
+
+  function setMode(mode) {
+    vsCpu = mode === 'cpu';
+    online = mode === 'online';
+    document.getElementById('modeCpu').classList.toggle('active', mode === 'cpu');
+    document.getElementById('modeFriend').classList.toggle('active', mode === 'friend');
+    document.getElementById('modeOnline').classList.toggle('active', mode === 'online');
+    document.getElementById('onlinePanel').style.display = online ? 'block' : 'none';
+    reset(true);
+    if (online) statusEl.textContent = 'أنشئ غرفة أو ادخل كود صديقك';
+  }
+  document.getElementById('modeCpu').addEventListener('click', function () { setMode('cpu'); });
+  document.getElementById('modeFriend').addEventListener('click', function () { setMode('friend'); });
+  document.getElementById('modeOnline').addEventListener('click', function () { setMode('online'); });
+
+  function setupConn(c) {
+    conn = c;
+    conn.on('data', function (data) {
+      if (!data) return;
+      if (data.type === 'move') {
+        var done = place(data.index, current);
+        if (!done) {
+          current = mySymbol;
+          statusEl.textContent = 'دورك! العب ' + mySymbol;
+        }
+      } else if (data.type === 'reset') {
+        reset(true);
+      }
+    });
+    conn.on('close', function () {
+      statusEl.textContent = 'انقطع اتصال صديقك 😢';
+      conn = null;
+    });
+  }
+
+  document.getElementById('createRoom').addEventListener('click', function () {
+    var code = String(Math.floor(1000 + Math.random() * 9000));
+    mySymbol = 'X';
+    statusEl.textContent = 'جارٍ إنشاء الغرفة...';
+    if (peer) peer.destroy();
+    peer = new Peer('sam6i-xo-' + code);
+    peer.on('open', function () {
+      document.getElementById('roomCode').textContent = 'كود غرفتك: ' + code;
+      statusEl.textContent = 'شارك الكود مع صديقك وبانتظار دخوله...';
+    });
+    peer.on('connection', function (c) {
+      setupConn(c);
+      c.on('open', function () {
+        reset(true);
+        statusEl.textContent = 'اتصل صديقك! دورك، العب X';
+      });
+    });
+    peer.on('error', function () {
+      statusEl.textContent = 'صارت مشكلة، جرّب إنشاء غرفة من جديد';
+    });
   });
-  document.getElementById('modeFriend').addEventListener('click', function () {
-    vsCpu = false;
-    this.classList.add('active');
-    document.getElementById('modeCpu').classList.remove('active');
-    reset();
+
+  document.getElementById('joinRoom').addEventListener('click', function () {
+    var code = document.getElementById('joinCode').value.trim();
+    if (code.length !== 4) {
+      statusEl.textContent = 'ادخل كود الغرفة من 4 أرقام';
+      return;
+    }
+    mySymbol = 'O';
+    statusEl.textContent = 'جارٍ الاتصال بالغرفة...';
+    if (peer) peer.destroy();
+    peer = new Peer();
+    peer.on('open', function () {
+      var c = peer.connect('sam6i-xo-' + code, { reliable: true });
+      setupConn(c);
+      c.on('open', function () {
+        reset(true);
+        statusEl.textContent = 'اتصلت! بانتظار حركة صديقك...';
+      });
+    });
+    peer.on('error', function () {
+      statusEl.textContent = 'ما لقيت الغرفة، تأكد من الكود وحاول ثانية';
+    });
   });
 
   render(null);
