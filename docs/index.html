@@ -53,6 +53,21 @@
   .card p { color: #ffffff; font-size: 14px; line-height: 1.6; }
   .arrow { margin-inline-start: auto; color: #ffffff; font-size: 20px; }
   html[dir="ltr"] .arrow { transform: scaleX(-1); }
+  .ad-banner {
+    display: block; margin-top: 22px; padding: 26px 20px;
+    border-radius: 20px; text-decoration: none; color: #ffffff;
+    background: linear-gradient(135deg, #0f766e, #1d4ed8);
+    border: 1px solid #2dd4bf;
+    transition: transform .15s ease, filter .15s ease;
+  }
+  .ad-banner:hover { transform: translateY(-2px); filter: brightness(1.12); }
+  .ad-label {
+    display: inline-block; font-size: 12px; font-weight: 700;
+    background: rgba(255,255,255,.22); border-radius: 999px;
+    padding: 3px 12px; margin-bottom: 12px;
+  }
+  .ad-banner h2 { font-size: 24px; margin-bottom: 8px; }
+  .ad-banner p { font-size: 15px; line-height: 1.7; }
   footer { color: #ffffff; font-size: 13px; margin-top: 36px; }
 </style>
 </head>
@@ -73,6 +88,11 @@
         <div class="arrow">‹</div>
       </a>
     </section>
+    <a class="ad-banner" href="https://x.com/sam6i">
+      <span class="ad-label" data-ar="إعلان" data-en="Advertisement">إعلان</span>
+      <h2 data-ar="📣 مساحة إعلانية متاحة" data-en="📣 Advertising space available">📣 مساحة إعلانية متاحة</h2>
+      <p data-ar="للإعلان في موقعي تواصل معي على منصة X: @sam6i" data-en="To advertise on my site, contact me on X: @sam6i">للإعلان في موقعي تواصل معي على منصة X: @sam6i</p>
+    </a>
 
     <footer data-ar="صُنع بحب بواسطة Sami 🇸🇦" data-en="Made with love by Sami 🇸🇦">صُنع بحب بواسطة Sami 🇸🇦</footer>
   </main>
