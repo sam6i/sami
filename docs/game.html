@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>لعبة X و O | Sami</title>
+<meta name="description" content="العب لعبة إكس أو ضد الكمبيوتر أو مع صديق على موقع سامي">
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2293099513345568" crossorigin="anonymous"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+    background: #000000; color: #ffffff; min-height: 100vh;
+    padding: 40px 18px 60px; text-align: center;
+  }
+  .wrap { max-width: 460px; margin: 0 auto; }
+  nav { margin-bottom: 28px; }
+  nav a {
+    color: #ffffff; text-decoration: none; background: #111111;
+    border: 1px solid #333333; border-radius: 999px; padding: 8px 18px;
+    display: inline-block; margin: 0 4px 8px;
+  }
+  h1 { font-size: 34px; margin-bottom: 10px; }
+  .sub { color: #d4d4d4; margin-bottom: 22px; line-height: 1.8; }
+  .modes { display: flex; gap: 10px; justify-content: center; margin-bottom: 20px; }
+  .modes button, .reset {
+    background: #111111; color: #ffffff; border: 1px solid #333333;
+    border-radius: 999px; padding: 10px 20px; font-size: 15px; cursor: pointer;
+  }
+  .modes button.active { background: #0f766e; border-color: #2dd4bf; font-weight: 700; }
+  .status { font-size: 20px; font-weight: 700; min-height: 34px; margin-bottom: 16px; }
+  .board {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+    max-width: 360px; margin: 0 auto 22px;
+  }
+  .cell {
+    aspect-ratio: 1; font-size: 52px; font-weight: 800; cursor: pointer;
+    background: #111111; color: #ffffff; border: 1px solid #333333;
+    border-radius: 18px; display: flex; align-items: center; justify-content: center;
+  }
+  .cell:hover { background: #1c1c1c; }
+  .cell.x { color: #2dd4bf; }
+  .cell.o { color: #f472b6; }
+  .cell.win { background: #134e4a; border-color: #2dd4bf; }
+  .score { display: flex; gap: 10px; justify-content: center; margin-bottom: 22px; }
+  .score div {
+    background: #111111; border: 1px solid #333333; border-radius: 16px;
+    padding: 12px 20px; min-width: 96px;
+  }
+  .score b { display: block; font-size: 24px; }
+  .score span { color: #d4d4d4; font-size: 13px; }
+  footer { color: #9ca3af; font-size: 13px; margin-top: 36px; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <nav>
+    <a href="index.html">الرئيسية</a>
+    <a href="privacy.html">سياسة الخصوصية</a>
+    <a href="contact.html">تواصل معي</a>
+  </nav>
+
+  <h1>🎮 لعبة X و O</h1>
+  <p class="sub">العب ضد الكمبيوتر أو مع صديق على نفس الجهاز. أول من يصفّ ثلاثة رموز في خط واحد يفوز!</p>
+
+  <div class="modes">
+    <button id="modeCpu" class="active" type="button">ضد الكمبيوتر 🤖</button>
+    <button id="modeFriend" type="button">مع صديق 👥</button>
+  </div>
+
+  <p class="status" id="status">دورك! العب X</p>
+
+  <div class="board" id="board"></div>
+
+  <div class="score">
+    <div><b id="scoreX">0</b><span>فوز X</span></div>
+    <div><b id="scoreDraw">0</b><span>تعادل</span></div>
+    <div><b id="scoreO">0</b><span>فوز O</span></div>
+  </div>
+
+  <button class="reset" id="reset" type="button">🔄 جولة جديدة</button>
+
+  <footer>صُنع بحب بواسطة Sami 🇸🇦</footer>
+</main>
+
+<script>
+  var boardEl = document.getElementById('board');
+  var statusEl = document.getElementById('status');
+  var cells = [];
+  var board = Array(9).fill('');
+  var current = 'X';
+  var over = false;
+  var vsCpu = true;
+  var scores = { X: 0, O: 0, draw: 0 };
+  var lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+
+  for (var i = 0; i < 9; i++) {
+    var btn = document.createElement('button');
+    btn.className = 'cell';
+    btn.type = 'button';
+    btn.setAttribute('aria-label', 'خانة ' + (i + 1));
+    (function (index) {
+      btn.addEventListener('click', function () { play(index); });
+    })(i);
+    boardEl.appendChild(btn);
+    cells.push(btn);
+  }
+
+  function winnerOf(b) {
+    for (var j = 0; j < lines.length; j++) {
+      var l = lines[j];
+      if (b[l[0]] && b[l[0]] === b[l[1]] && b[l[1]] === b[l[2]]) {
+        return { player: b[l[0]], line: l };
+      }
+    }
+    return null;
+  }
+
+  function render(winLine) {
+    cells.forEach(function (cell, idx) {
+      cell.textContent = board[idx];
+      cell.className = 'cell' + (board[idx] ? ' ' + board[idx].toLowerCase() : '')
+        + (winLine && winLine.indexOf(idx) !== -1 ? ' win' : '');
+    });
+    document.getElementById('scoreX').textContent = scores.X;
+    document.getElementById('scoreO').textContent = scores.O;
+    document.getElementById('scoreDraw').textContent = scores.draw;
+  }
+
+  function finish(win) {
+    over = true;
+    if (win) {
+      scores[win.player]++;
+      statusEl.textContent = win.player === 'X'
+        ? (vsCpu ? '🎉 فزت! أحسنت يا بطل' : '🎉 فاز اللاعب X!')
+        : (vsCpu ? '🤖 فاز الكمبيوتر! حاول مرة ثانية' : '🎉 فاز اللاعب O!');
+      render(win.line);
+    } else {
+      scores.draw++;
+      statusEl.textContent = '🤝 تعادل! جولة جديدة؟';
+      render(null);
+    }
+  }
+
+  function place(index, player) {
+    board[index] = player;
+    var win = winnerOf(board);
+    if (win) { finish(win); return true; }
+    if (board.indexOf('') === -1) { finish(null); return true; }
+    render(null);
+    return false;
+  }
+
+  function bestMove() {
+    var empty = [];
+    board.forEach(function (v, idx) { if (!v) empty.push(idx); });
+    function tryMove(player) {
+      for (var k = 0; k < empty.length; k++) {
+        var copy = board.slice();
+        copy[empty[k]] = player;
+        if (winnerOf(copy)) return empty[k];
+      }
+      return -1;
+    }
+    var win = tryMove('O');
+    if (win !== -1) return win;
+    var block = tryMove('X');
+    if (block !== -1) return block;
+    if (!board[4]) return 4;
+    var corners = [0, 2, 6, 8].filter(function (c) { return !board[c]; });
+    if (corners.length) return corners[Math.floor(Math.random() * corners.length)];
+    return empty[Math.floor(Math.random() * empty.length)];
+  }
+
+  function play(index) {
+    if (over || board[index]) return;
+    if (vsCpu && current !== 'X') return;
+    var done = place(index, current);
+    if (done) return;
+    current = current === 'X' ? 'O' : 'X';
+    if (vsCpu) {
+      statusEl.textContent = '🤖 الكمبيوتر يفكر...';
+      setTimeout(function () {
+        if (over) return;
+        var cpuDone = place(bestMove(), 'O');
+        if (!cpuDone) {
+          current = 'X';
+          statusEl.textContent = 'دورك! العب X';
+        }
+      }, 450);
+    } else {
+      statusEl.textContent = 'دور اللاعب ' + current;
+    }
+  }
+
+  function reset() {
+    board = Array(9).fill('');
+    current = 'X';
+    over = false;
+    statusEl.textContent = vsCpu ? 'دورك! العب X' : 'دور اللاعب X';
+    render(null);
+  }
+
+  document.getElementById('reset').addEventListener('click', reset);
+  document.getElementById('modeCpu').addEventListener('click', function () {
+    vsCpu = true;
+    this.classList.add('active');
+    document.getElementById('modeFriend').classList.remove('active');
+    reset();
+  });
+  document.getElementById('modeFriend').addEventListener('click', function () {
+    vsCpu = false;
+    this.classList.add('active');
+    document.getElementById('modeCpu').classList.remove('active');
+    reset();
+  });
+
+  render(null);
+</script>
+</body>
+</html>
