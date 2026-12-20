@@ -417,12 +417,31 @@
     chatLog = []; renderChat();
     board = Array(9).fill(''); current = 'X'; over = false; render(null);
     statusEl.textContent = 'جارٍ إنشاء الغرفة...';
-    fetch(API, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: 'sam6i-xo-room', data: stateData() })
-    })
-      .then(function (r) { return r.json(); })
+    function createTry(attempt) {
+      return fetch(API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'sam6i-xo-room', data: stateData() })
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (obj) {
+          if (!obj.id && attempt < 4) {
+            return new Promise(function (resolve) {
+              setTimeout(function () { resolve(createTry(attempt + 1)); }, 2500);
+            });
+          }
+          return obj;
+        })
+        .catch(function (err) {
+          if (attempt < 4) {
+            return new Promise(function (resolve) {
+              setTimeout(function () { resolve(createTry(attempt + 1)); }, 2500);
+            });
+          }
+          throw err;
+        });
+    }
+    createTry(1)
       .then(function (obj) {
         if (!obj.id) throw new Error('no id');
         roomId = obj.id;
