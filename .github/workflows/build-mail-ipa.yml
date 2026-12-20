@@ -1,0 +1,56 @@
+name: Build SamiMail IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "mail-app/**"
+      - ".github/workflows/build-mail-ipa.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: mail-app
+        run: xcodegen generate
+
+      - name: Build for iPhone (unsigned)
+        working-directory: mail-app
+        run: |
+          xcodebuild \
+            -project SamiMail.xcodeproj \
+            -scheme SamiMail \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Package IPA
+        working-directory: mail-app
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/SamiMail.app Payload/
+          zip -r SamiMail-unsigned.ipa Payload
+
+      - name: Publish IPA as release asset
+        working-directory: mail-app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "mail-ipa-build-${{ github.run_number }}" \
+            SamiMail-unsigned.ipa \
+            --title "SamiMail IPA build ${{ github.run_number }}" \
+            --notes "Unsigned IPA. Sign and install with AltStore or SideStore using your own Apple ID."
