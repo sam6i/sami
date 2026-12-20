@@ -249,48 +249,81 @@
 
   function connectOnline(code, isHost) {
     roomTopic = 'sam6i-xo-game/' + code;
+    if (isHost) {
+      document.getElementById('roomCode').textContent = 'كود غرفتك: ' + code;
+    }
     statusEl.textContent = 'جارٍ الاتصال بالغرفة...';
     if (mqttClient) mqttClient.end(true);
     conn = null;
-    mqttClient = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
-      clientId: 'sam6i-' + Math.random().toString(16).slice(2, 10),
-      connectTimeout: 8000,
-      reconnectPeriod: 2000
-    });
-    mqttClient.on('connect', function () {
-      mqttClient.subscribe(roomTopic, function () {
-        conn = true;
-        if (isHost) {
-          document.getElementById('roomCode').textContent = 'كود غرفتك: ' + code;
-          statusEl.textContent = 'شارك الكود مع صديقك وبانتظار دخوله...';
+    var brokers = [
+      'wss://broker.hivemq.com:8884/mqtt',
+      'wss://test.mosquitto.org:8081/mqtt',
+      'wss://broker.emqx.io:8084/mqtt',
+      'wss://mqtt.eclipseprojects.io:443/mqtt'
+    ];
+    var attempt = 0;
+    function tryBroker() {
+      if (attempt >= brokers.length) {
+        statusEl.textContent = 'تعذّر الاتصال، تأكد من الإنترنت وحاول ثانية';
+        return;
+      }
+      var settled = false;
+      mqttClient = mqtt.connect(brokers[attempt], {
+        clientId: 'sam6i-' + Math.random().toString(16).slice(2, 10),
+        connectTimeout: 6000,
+        reconnectPeriod: 0
+      });
+      var timer = setTimeout(function () {
+        if (!settled) {
+          settled = true;
+          try { mqttClient.end(true); } catch (e) {}
+          attempt++;
+          tryBroker();
+        }
+      }, 7000);
+      mqttClient.on('connect', function () {
+        settled = true;
+        clearTimeout(timer);
+        mqttClient.subscribe(roomTopic, function () {
+          conn = true;
+          if (isHost) {
+            statusEl.textContent = 'شارك الكود مع صديقك وبانتظار دخوله...';
+            sendOnline({ type: 'host-ready' });
+          } else {
+            sendOnline({ type: 'guest-ready' });
+            statusEl.textContent = 'اتصلت! بانتظار حركة صديقك...';
+          }
+        });
+      });
+      mqttClient.on('message', function (topic, payload) {
+        var data;
+        try { data = JSON.parse(payload.toString()); } catch (e) { return; }
+        if (!data || data.from === mySymbol) return;
+        if (data.type === 'guest-ready' && mySymbol === 'X') {
+          reset(true);
+          statusEl.textContent = 'اتصل صديقك! دورك، العب X';
           sendOnline({ type: 'host-ready' });
-        } else {
-          sendOnline({ type: 'guest-ready' });
-          statusEl.textContent = 'اتصلت! بانتظار حركة صديقك...';
+        } else if (data.type === 'move') {
+          var done = place(data.index, current);
+          if (!done) {
+            current = mySymbol;
+            statusEl.textContent = 'دورك! العب ' + mySymbol;
+          }
+        } else if (data.type === 'reset') {
+          reset(true);
         }
       });
-    });
-    mqttClient.on('message', function (topic, payload) {
-      var data;
-      try { data = JSON.parse(payload.toString()); } catch (e) { return; }
-      if (!data || data.from === mySymbol) return;
-      if (data.type === 'guest-ready' && mySymbol === 'X') {
-        reset(true);
-        statusEl.textContent = 'اتصل صديقك! دورك، العب X';
-        sendOnline({ type: 'host-ready' });
-      } else if (data.type === 'move') {
-        var done = place(data.index, current);
-        if (!done) {
-          current = mySymbol;
-          statusEl.textContent = 'دورك! العب ' + mySymbol;
+      mqttClient.on('error', function () {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          try { mqttClient.end(true); } catch (e) {}
+          attempt++;
+          tryBroker();
         }
-      } else if (data.type === 'reset') {
-        reset(true);
-      }
-    });
-    mqttClient.on('error', function () {
-      statusEl.textContent = 'تعذّر الاتصال، تأكد من الإنترنت وحاول ثانية';
-    });
+      });
+    }
+    tryBroker();
   }
 
   document.getElementById('createRoom').addEventListener('click', function () {
