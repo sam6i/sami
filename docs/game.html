@@ -155,6 +155,7 @@
   var online = false;
   var mySymbol = 'X';
   var mqttClient = null;
+  var wsClient = null;
   var roomTopic = '';
   var conn = null;
   var scores = { X: 0, O: 0, draw: 0 };
@@ -318,9 +319,29 @@
   }
 
   function sendOnline(data) {
-    if (!mqttClient || !roomTopic) return;
     data.from = mySymbol;
-    mqttClient.publish(roomTopic, JSON.stringify(data));
+    var text = JSON.stringify(data);
+    if (wsClient && wsClient.readyState === 1) { wsClient.send(text); return; }
+    if (mqttClient && roomTopic) mqttClient.publish(roomTopic, text);
+  }
+
+  function handleOnline(data) {
+    if (!data || data.from === mySymbol) return;
+    if (data.type === 'guest-ready' && mySymbol === 'X') {
+      reset(true);
+      statusEl.textContent = 'اتصل صديقك! دورك، العب X';
+      sendOnline({ type: 'host-ready' });
+    } else if (data.type === 'move') {
+      var done = place(data.index, current);
+      if (!done) {
+        current = mySymbol;
+        statusEl.textContent = 'دورك! العب ' + mySymbol;
+      }
+    } else if (data.type === 'reset') {
+      reset(true);
+    } else if (data.type === 'chat' && data.text) {
+      appendChat('صديقك (' + data.from + ')', String(data.text).slice(0, 200), false);
+    }
   }
 
   function connectOnline(code, isHost) {
@@ -329,9 +350,54 @@
       document.getElementById('roomCode').textContent = 'كود غرفتك: ' + code;
     }
     statusEl.textContent = 'جارٍ الاتصال بالغرفة...';
+    if (wsClient) { try { wsClient.close(); } catch (e) {} wsClient = null; }
+    var wsDone = false;
+    try {
+      wsClient = new WebSocket('wss://demo.piesocket.com/v3/sam6i-xo-' + code +
+        '?api_key=oCdCMcMPQpbvNjUIzqtvF1d2X2okWpDQj4AwARJuAgtjhzKxVEjQU6IdCjwm&notify_self');
+    } catch (e) { wsClient = null; }
+    if (wsClient) {
+      var wsTimer = setTimeout(function () {
+        if (!wsDone) {
+          wsDone = true;
+          try { wsClient.close(); } catch (e) {}
+          wsClient = null;
+          connectMqtt(code, isHost);
+        }
+      }, 8000);
+      wsClient.onopen = function () {
+        wsDone = true;
+        clearTimeout(wsTimer);
+        conn = true;
+        if (isHost) {
+          statusEl.textContent = 'شارك الكود مع صديقك وبانتظار دخوله...';
+          sendOnline({ type: 'host-ready' });
+        } else {
+          sendOnline({ type: 'guest-ready' });
+          statusEl.textContent = 'اتصلت! بانتظار حركة صديقك...';
+        }
+      };
+      wsClient.onmessage = function (event) {
+        try { handleOnline(JSON.parse(event.data)); } catch (e) {}
+      };
+      wsClient.onerror = function () {
+        if (!wsDone) {
+          wsDone = true;
+          clearTimeout(wsTimer);
+          wsClient = null;
+          connectMqtt(code, isHost);
+        }
+      };
+      return;
+    }
+    connectMqtt(code, isHost);
+  }
+
+  function connectMqtt(code, isHost) {
+    statusEl.textContent = 'جارٍ الاتصال بالغرفة...';
     if (!window.mqtt) {
       window.__mqttReady.then(function (ok) {
-        if (ok) connectOnline(code, isHost);
+        if (ok) connectMqtt(code, isHost);
         else statusEl.textContent = 'تعذّر تحميل الاتصال، حدّث الصفحة وحاول ثانية';
       });
       return;
@@ -380,24 +446,7 @@
         });
       });
       mqttClient.on('message', function (topic, payload) {
-        var data;
-        try { data = JSON.parse(payload.toString()); } catch (e) { return; }
-        if (!data || data.from === mySymbol) return;
-        if (data.type === 'guest-ready' && mySymbol === 'X') {
-          reset(true);
-          statusEl.textContent = 'اتصل صديقك! دورك، العب X';
-          sendOnline({ type: 'host-ready' });
-        } else if (data.type === 'move') {
-          var done = place(data.index, current);
-          if (!done) {
-            current = mySymbol;
-            statusEl.textContent = 'دورك! العب ' + mySymbol;
-          }
-        } else if (data.type === 'reset') {
-          reset(true);
-        } else if (data.type === 'chat' && data.text) {
-          appendChat('صديقك (' + data.from + ')', String(data.text).slice(0, 200), false);
-        }
+        try { handleOnline(JSON.parse(payload.toString())); } catch (e) {}
       });
       mqttClient.on('error', function () {
         if (!settled) {
