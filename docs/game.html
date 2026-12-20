@@ -245,9 +245,9 @@
     if (vsCpu && current !== 'X') return;
     if (online && (!conn || current !== mySymbol)) return;
     var done = place(index, current);
-    if (online && conn) pushState();
+    if (!done) current = current === 'X' ? 'O' : 'X';
+    if (online && conn) { lastBoardKey = board.join(',') + '|' + current; pushState(); }
     if (done) return;
-    current = current === 'X' ? 'O' : 'X';
     if (online) {
       statusEl.textContent = 'بانتظار حركة صديقك...';
       return;
@@ -312,7 +312,7 @@
     if (!text) return;
     input.value = '';
     if (online && conn) {
-      chatLog.push({ from: mySymbol, text: text });
+      chatLog.push({ id: Date.now() + '-' + Math.random().toString(16).slice(2, 8), from: mySymbol, text: text });
       renderChat();
       pushState();
     } else {
@@ -324,6 +324,7 @@
   var chatLog = [];
   var pollTimer = null;
   var lastBoardKey = '';
+  var lastSeq = 0;
   var API = 'https://api.restful-api.dev/objects';
 
   function renderChat() {
@@ -348,7 +349,7 @@
   function stateData() {
     return {
       board: board, turn: current, chat: chatLog.slice(-30),
-      guest: guestJoined, seq: Date.now()
+      guest: guestJoined, seq: lastSeq || Date.now()
     };
   }
 
@@ -356,6 +357,7 @@
 
   function pushState() {
     if (!roomId) return;
+    lastSeq = Date.now();
     fetch(API + '/' + roomId, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -365,9 +367,14 @@
 
   function applyState(data) {
     if (!data || !data.board) return;
+    if (data.seq && data.seq < lastSeq) return;
+    if (data.seq) lastSeq = data.seq;
     var key = data.board.join(',') + '|' + data.turn;
-    var chatChanged = JSON.stringify(data.chat || []) !== JSON.stringify(chatLog);
-    if (chatChanged) { chatLog = data.chat || []; renderChat(); }
+    var merged = chatLog.slice();
+    (data.chat || []).forEach(function (m) {
+      if (!merged.some(function (x) { return x.id === m.id; })) merged.push(m);
+    });
+    if (merged.length !== chatLog.length) { chatLog = merged.slice(-30); renderChat(); }
     if (data.guest && !guestJoined) {
       guestJoined = true;
       if (mySymbol === 'X') statusEl.textContent = 'اتصل صديقك! دورك، العب X';
@@ -417,6 +424,7 @@
     })
       .then(function (r) { return r.json(); })
       .then(function (obj) {
+        if (!obj.id) throw new Error('no id');
         roomId = obj.id;
         conn = true;
         lastBoardKey = board.join(',') + '|' + current;
@@ -450,12 +458,13 @@
         lastBoardKey = '';
         applyState(obj.data);
         obj.data.guest = true;
+        obj.data.seq = Date.now();
+        lastSeq = obj.data.seq;
         fetch(API + '/' + roomId, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name: 'sam6i-xo-room', data: obj.data })
         }).catch(function () {});
-        statusEl.textContent = current === 'O' ? 'دورك! العب O' : 'اتصلت! بانتظار حركة صديقك...';
         startPolling();
       })
       .catch(function () {
